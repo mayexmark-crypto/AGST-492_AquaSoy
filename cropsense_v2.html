@@ -1,0 +1,1045 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>CropSense — SOYDEV × AquaCrop</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700;800&family=Inter:wght@300;400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+/* ── RESET & BASE ──────────────────────────────────────────────────────────── */
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#f6f8fa;--surface:#ffffff;--surface2:#f0f2f5;--border:#d0d7de;
+  --text:#1f2328;--muted:#636c76;--accent:#1a7f37;--accent2:#0969da;
+  --warn:#9a6700;--danger:#d1242f;--hot:#cf222e;
+  --mono:'DM Mono',monospace;--display:'Syne',sans-serif;--body:'Inter',sans-serif;
+}
+html{scroll-behavior:smooth}
+body{font-family:var(--body);background:var(--bg);color:var(--text);min-height:100vh;font-size:14px;line-height:1.6}
+
+/* ── NAV ──────────────────────────────────────────────────────────────────── */
+.nav{position:sticky;top:0;z-index:200;background:rgba(246,248,250,.96);backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border);height:52px;display:flex;align-items:center;padding:0 24px;gap:14px}
+.nav-brand{font-family:var(--display);font-weight:800;font-size:15px;letter-spacing:-.3px;color:var(--accent)}
+.nav-sub{font-family:var(--mono);font-size:11px;color:var(--muted)}
+.nav-badge{margin-left:auto;font-family:var(--mono);font-size:11px;padding:3px 10px;border-radius:4px;
+  background:#dafbe1;color:var(--accent);border:1px solid #aceebb}
+.nav-badge.stressed{background:#ffebe9;color:var(--danger);border-color:#ffb8b0}
+.nav-badge.warning{background:#fff8c5;color:var(--warn);border-color:#e3b341}
+
+/* ── LAYOUT ───────────────────────────────────────────────────────────────── */
+.page{display:none;max-width:940px;margin:0 auto;padding:28px 20px 60px}
+.page.active{display:block}
+
+/* ── SECTION HEADERS ─────────────────────────────────────────────────────── */
+.section-label{font-family:var(--mono);font-size:10px;font-weight:500;letter-spacing:.12em;
+  text-transform:uppercase;color:var(--muted);margin-bottom:10px;padding-left:2px}
+
+/* ── CARDS ───────────────────────────────────────────────────────────────── */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:8px;
+  padding:18px 20px;margin-bottom:12px;transition:border-color .2s}
+.card.collapsed .card-body{display:none}
+.card-header{display:flex;align-items:center;justify-content:space-between;cursor:pointer;user-select:none}
+.card-title{font-family:var(--display);font-weight:600;font-size:13px;display:flex;align-items:center;gap:8px}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--accent);flex-shrink:0}
+.dot.blue{background:var(--accent2)}.dot.warn{background:var(--warn)}.dot.hot{background:var(--hot)}
+.card-body{margin-top:14px}
+.card-chevron{color:var(--muted);font-size:12px;transition:transform .2s}
+.card.collapsed .card-chevron{transform:rotate(-90deg)}
+
+/* ── FORM GRID ───────────────────────────────────────────────────────────── */
+.fg2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+.fg3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:10px}
+.fg4{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:10px}
+.fl{font-family:var(--mono);font-size:10px;color:var(--muted);display:block;margin-bottom:4px;letter-spacing:.04em}
+input,select,textarea{
+  width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:5px;
+  color:var(--text);font-family:var(--body);font-size:12px;padding:0 10px;height:32px;
+  transition:border-color .15s,box-shadow .15s;outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--accent2);box-shadow:0 0 0 2px rgba(88,166,255,.12)}
+textarea{height:auto;min-height:80px;padding:8px 10px;resize:vertical;line-height:1.5}
+select{cursor:pointer}
+input[type=range]{height:auto;padding:0;background:transparent;border:none;accent-color:var(--accent)}
+
+/* ── MODE CARDS ───────────────────────────────────────────────────────────── */
+.mode-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:20px}
+.mode-card{background:var(--surface);border:2px solid var(--border);border-radius:8px;
+  padding:16px;cursor:pointer;transition:all .17s}
+.mode-card:hover{border-color:rgba(57,211,83,.35);transform:translateY(-1px)}
+.mode-card.sel{border-color:var(--accent);background:#dafbe1}
+.mc-icon{width:32px;height:32px;border-radius:6px;display:flex;align-items:center;justify-content:center;
+  margin-bottom:10px;font-size:16px}
+.mc-title{font-family:var(--display);font-weight:700;font-size:13px;margin-bottom:4px}
+.mc-desc{font-size:11px;color:var(--muted);line-height:1.5}
+.mc-check{width:14px;height:14px;border-radius:50%;border:2px solid var(--border);
+  margin-left:auto;transition:all .15s;flex-shrink:0}
+.mode-card.sel .mc-check{background:var(--accent);border-color:var(--accent)}
+.mc-head{display:flex;justify-content:space-between;align-items:flex-start}
+
+/* ── PRODUCTION SYSTEM ────────────────────────────────────────────────────── */
+.prod-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
+.prod-card{background:var(--surface2);border:2px solid var(--border);border-radius:7px;
+  padding:14px;cursor:pointer;transition:all .15s;text-align:center}
+.prod-card:hover{border-color:rgba(88,166,255,.4)}
+.prod-card.sel{border-color:var(--accent2);background:#ddf4ff}
+.prod-icon{font-size:20px;margin-bottom:6px}
+.prod-title{font-family:var(--display);font-weight:600;font-size:12px;margin-bottom:3px}
+.prod-desc{font-size:10px;color:var(--muted);line-height:1.45}
+.irr-panel{display:none;border-top:1px solid var(--border);padding-top:12px;margin-top:12px}
+.irr-panel.active{display:block}
+.smt-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px}
+.smt-lbl{font-family:var(--mono);font-size:9px;color:var(--muted);text-align:center;
+  margin-bottom:3px;text-transform:uppercase;letter-spacing:.06em}
+
+/* ── SOIL PREVIEW ─────────────────────────────────────────────────────────── */
+.soil-bar{height:16px;border-radius:4px;overflow:hidden;display:flex;
+  border:1px solid var(--border);margin-bottom:6px}
+.sb-wp{background:#d1b8ae;height:100%}
+.sb-ini{background:var(--accent2);height:100%;transition:width .3s}
+.sb-av{background:#cce8ff;height:100%;transition:width .3s;flex:1}
+.soil-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px}
+.ss{background:var(--surface);border:1px solid var(--border);border-radius:5px;padding:7px 9px;text-align:center}
+.ssv{font-family:var(--mono);font-size:13px;font-weight:500;color:var(--text)}
+.ssl{font-size:10px;color:var(--muted);margin-top:1px}
+
+/* ── FILE UPLOAD ──────────────────────────────────────────────────────────── */
+.fup{border:2px dashed var(--border);border-radius:7px;padding:14px;text-align:center;
+  cursor:pointer;transition:all .2s;background:var(--surface2);position:relative;margin-bottom:8px}
+.fup:hover,.fup.drag{border-color:var(--accent2);background:#ddf4ff}
+.fup.loaded{border-color:var(--accent);border-style:solid}
+.fup input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.fup-text{font-size:12px;color:var(--muted)}.fup-name{font-family:var(--mono);font-size:11px;color:var(--accent);margin-top:4px;display:none}
+.or-div{display:flex;align-items:center;gap:8px;margin:8px 0;font-size:10px;color:var(--border);font-family:var(--mono)}
+.or-div::before,.or-div::after{content:'';flex:1;height:1px;background:var(--border)}
+.parse-report{background:#dafbe1;border:1px solid #aceebb;border-radius:5px;padding:8px 10px;
+  font-family:var(--mono);font-size:10px;color:#1a7f37;margin-bottom:8px;display:none;line-height:1.5}
+
+/* ── SLIDER ───────────────────────────────────────────────────────────────── */
+.slider-wrap{background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:10px 12px}
+.slider-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.slider-lbl{font-size:12px}.slider-val{font-family:var(--mono);font-size:14px;font-weight:500;color:var(--accent)}
+.slider-hints{display:flex;justify-content:space-between;font-family:var(--mono);font-size:9px;color:var(--muted);margin-top:3px}
+
+/* ── BUTTONS ──────────────────────────────────────────────────────────────── */
+.row{display:flex;gap:10px;align-items:center;margin-top:8px;flex-wrap:wrap}
+.btn-primary{height:36px;padding:0 20px;background:var(--accent);color:#0d1117;border:none;
+  border-radius:5px;font-family:var(--display);font-size:12px;font-weight:700;cursor:pointer;transition:all .15s}
+.btn-primary:hover{background:#45e55e;transform:translateY(-1px)}
+.btn-secondary{height:36px;padding:0 14px;background:transparent;color:var(--text);
+  border:1px solid var(--border);border-radius:5px;font-size:12px;cursor:pointer;transition:all .15s}
+.btn-secondary:hover{border-color:var(--muted)}
+.err{font-family:var(--mono);font-size:11px;color:var(--danger)}
+
+/* ── ETO NOTICE ───────────────────────────────────────────────────────────── */
+.eto-notice{background:#ddf4ff;border:1px solid #80ccff;border-radius:6px;padding:10px 14px;
+  font-size:11px;color:#0550ae;margin-bottom:12px;line-height:1.6}
+.eto-notice strong{color:var(--accent2)}
+
+/* ── SIMULATION PAGE ──────────────────────────────────────────────────────── */
+.sim-hdr{background:var(--surface);border:1px solid var(--border);border-radius:8px;
+  padding:14px 18px;margin-bottom:12px;display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.sim-meta{font-family:var(--mono);font-size:10px;color:var(--muted);line-height:1.7}
+.sim-chips{display:flex;flex-wrap:wrap;gap:5px}
+.chip{font-family:var(--mono);font-size:10px;padding:3px 8px;border-radius:4px;border:1px solid;white-space:nowrap}
+.chip-green{background:#dafbe1;color:var(--accent);border-color:#aceebb}
+.chip-blue{background:#ddf4ff;color:var(--accent2);border-color:#80ccff}
+.chip-warn{background:#fff8c5;color:var(--warn);border-color:#e3b341}
+.chip-danger{background:#ffebe9;color:var(--danger);border-color:#ffb8b0}
+.chip-dim{background:var(--surface2);color:var(--muted);border-color:var(--border)}
+
+/* ── DAILY INPUT BAR ──────────────────────────────────────────────────────── */
+.daily-bar{background:#f0fff4;border:1px solid var(--accent);border-radius:7px;
+  padding:10px 14px;margin-bottom:12px;display:none}
+.daily-inner{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.daily-lbl{font-family:var(--mono);font-size:10px;color:var(--accent);white-space:nowrap;letter-spacing:.06em}
+.dw{display:flex;flex-direction:column;gap:2px}
+.dw-lbl{font-family:var(--mono);font-size:9px;color:var(--muted)}
+.di{width:72px;height:28px;font-size:11px;padding:0 6px}
+.btn-step{height:28px;padding:0 12px;background:var(--accent);color:#0d1117;border:none;
+  border-radius:4px;font-family:var(--mono);font-size:11px;font-weight:500;cursor:pointer}
+.btn-step:hover{background:#45e55e}
+.day-info{font-family:var(--mono);font-size:10px;color:var(--muted);margin-left:auto}
+
+/* ── STRESS BLOCK ─────────────────────────────────────────────────────────── */
+.stress-block{border-radius:8px;padding:14px 16px;margin-bottom:12px;border:1px solid;transition:all .4s}
+.stress-ok   {background:#dafbe1;border-color:#aceebb}
+.stress-warn {background:#fff8c5;border-color:#e3b341}
+.stress-bad  {background:#ffebe9;border-color:#ffb8b0}
+.sb-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.sb-title{font-family:var(--display);font-weight:600;font-size:13px}
+.sb-ks{font-family:var(--mono);font-size:20px;font-weight:500}
+.sw-track{height:6px;background:var(--surface2);border-radius:3px;overflow:hidden;margin-bottom:4px}
+.sw-fill{height:100%;border-radius:3px;transition:width .4s,background .4s}
+.sw-labels{display:flex;justify-content:space-between;font-family:var(--mono);font-size:9px;color:var(--muted)}
+.sb-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}
+.sbs{background:rgba(0,0,0,.04);border-radius:5px;padding:7px;text-align:center}
+.sbsv{font-family:var(--mono);font-size:13px;font-weight:500;color:var(--text)}
+.sbsl{font-size:9px;color:var(--muted);margin-top:1px;font-family:var(--mono)}
+
+/* ── STAGE PILLS ──────────────────────────────────────────────────────────── */
+.stage-row{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:12px}
+.stage-pill{font-family:var(--mono);font-size:10px;padding:4px 10px;border-radius:4px;
+  border:1px solid;opacity:.3;transition:all .3s;cursor:default}
+.stage-pill.active{opacity:1}
+
+/* ── CHARTS ───────────────────────────────────────────────────────────────── */
+.chart-card{background:var(--surface);border:1px solid var(--border);border-radius:8px;
+  padding:14px 16px 10px;margin-bottom:12px}
+.ct{font-family:var(--mono);font-size:9px;text-transform:uppercase;letter-spacing:.1em;
+  color:var(--muted);margin-bottom:8px}
+.leg{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:8px}
+.li{display:flex;align-items:center;gap:5px;font-family:var(--mono);font-size:10px;color:var(--muted)}
+.lsq{width:8px;height:8px;border-radius:2px;flex-shrink:0}
+.lln{width:14px;height:0;border-top:2px dashed;flex-shrink:0}
+
+/* ── RESULTS ──────────────────────────────────────────────────────────────── */
+.res-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px}
+.rtile{background:var(--surface);border:1px solid var(--border);border-radius:7px;padding:12px 14px}
+.rtlbl{font-family:var(--mono);font-size:9px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-bottom:4px}
+.rtval{font-family:var(--display);font-size:22px;font-weight:700;line-height:1;color:var(--text)}
+.rtunit{font-family:var(--mono);font-size:10px;color:var(--muted);margin-top:2px}
+
+/* ── NOTE ─────────────────────────────────────────────────────────────────── */
+.note{background:#f0f7ff;border-left:3px solid var(--accent2);border-radius:0 5px 5px 0;
+  padding:9px 12px;font-size:11px;color:var(--muted);line-height:1.5;margin-bottom:10px}
+.note strong{color:var(--accent2)}
+</style>
+</head>
+<body>
+
+<nav class="nav">
+  <span class="nav-brand">CROPSENSE</span>
+  <span class="nav-sub">SOYDEV × AquaCrop · GDD-coupled</span>
+  <span class="nav-badge" id="navBadge">READY</span>
+</nav>
+
+<!-- ═══ PAGE 1 — SETUP ═══════════════════════════════════════════════════════ -->
+<div class="page active" id="p1">
+
+  <!-- Hero -->
+  <div style="padding:20px 0 24px;text-align:center">
+    <div style="font-family:var(--display);font-size:22px;font-weight:800;margin-bottom:6px">
+      Soybean Irrigation Advisory
+    </div>
+    <div style="font-family:var(--mono);font-size:11px;color:var(--muted)">
+      SOYDEV phenology (Setiyono et al. 2007) · AquaCrop-OSPy water balance · GDD CalendarType=2
+    </div>
+  </div>
+
+  <!-- Mode selection -->
+  <div class="section-label">Simulation mode</div>
+  <div class="mode-grid">
+    <div class="mode-card sel" id="mD" onclick="setMode('daily')">
+      <div class="mc-head">
+        <div class="mc-icon" style="background:#0d1f11">📅</div>
+        <div class="mc-check" id="chkD"></div>
+      </div>
+      <div class="mc-title">Daily simulation</div>
+      <div class="mc-desc">Enter one day at a time. SOYDEV and AquaCrop step together. Ideal for in-season advisory.</div>
+    </div>
+    <div class="mode-card" id="mE" onclick="setMode('eval')">
+      <div class="mc-head">
+        <div class="mc-icon" style="background:#0d1a2d">📊</div>
+        <div class="mc-check" id="chkE"></div>
+      </div>
+      <div class="mc-title">Season evaluation</div>
+      <div class="mc-desc">Upload full weather file. SOYDEV pre-pass → AquaCrop runs complete season.</div>
+    </div>
+  </div>
+
+  <!-- ETo notice -->
+  <div class="eto-notice">
+    <strong>ETo is required.</strong> AquaCrop does not compute reference evapotranspiration internally.
+    Supply it as a column in your weather file (FAO-56 Penman-Monteith or Hargreaves-Samani pre-computed offline).
+  </div>
+
+  <!-- Crop & site -->
+  <div class="card" id="cCrop">
+    <div class="card-header" onclick="toggleCard('cCrop')">
+      <span class="card-title"><span class="dot"></span>Crop &amp; site parameters</span>
+      <span class="card-chevron">▾</span>
+    </div>
+    <div class="card-body">
+      <div class="fg4">
+        <div><label class="fl">Planting date</label><input type="date" id="pPlant" value="2020-05-15"></div>
+        <div><label class="fl">Latitude °N</label><input type="number" id="pLat" value="41.165" step="0.001"></div>
+        <div><label class="fl">Maturity group</label><input type="number" id="pMG" value="3.3" step="0.1" min="0.8" max="4.2"></div>
+        <div><label class="fl">Sowing depth cm</label><input type="number" id="pDep" value="2.5" step="0.5" min="1"></div>
+      </div>
+      <div class="fg3">
+        <div><label class="fl">Stem type</label>
+          <select id="pStem"><option value="ind" selected>Indeterminate</option><option value="semi">Semi-determinate</option></select>
+        </div>
+        <div><label class="fl">R5→R7 Rmax override /day</label>
+          <input type="number" id="pRmax" placeholder="blank = MG formula" step="0.00001" min="0.005" max="0.15">
+          <div style="font-family:var(--mono);font-size:9px;color:var(--muted);margin-top:2px">Leave blank for MG default. e.g. 0.02669 for Oct 10 target.</div>
+        </div>
+        <div><label class="fl">CGC_GDD override /GDD</label>
+          <input type="number" id="pCGC" placeholder="default 0.012837" step="0.000001" min="0.005" max="0.05">
+          <div style="font-family:var(--mono);font-size:9px;color:var(--muted);margin-top:2px">GDD-based canopy growth. Back-calculated from calibrated standalone.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Production system -->
+  <div class="card" id="cIrr">
+    <div class="card-header" onclick="toggleCard('cIrr')">
+      <span class="card-title"><span class="dot blue"></span>Production system &amp; irrigation</span>
+      <span class="card-chevron">▾</span>
+    </div>
+    <div class="card-body">
+      <div class="prod-grid">
+        <div class="prod-card sel" id="prod0" onclick="setProd(0)">
+          <div class="prod-icon">🌧️</div>
+          <div class="prod-title">Rainfed</div>
+          <div class="prod-desc">No irrigation. Crop depends entirely on rainfall and stored soil water.</div>
+        </div>
+        <div class="prod-card" id="prod1" onclick="setProd(1)">
+          <div class="prod-icon">💧</div>
+          <div class="prod-title">Threshold (SMT)</div>
+          <div class="prod-desc">Irrigate when soil moisture drops below a target level per growth stage.</div>
+        </div>
+        <div class="prod-card" id="prod2" onclick="setProd(2)">
+          <div class="prod-icon">⏱️</div>
+          <div class="prod-title">Fixed interval</div>
+          <div class="prod-desc">Apply a set depth on a regular schedule after R1.</div>
+        </div>
+      </div>
+
+      <!-- SMT panel -->
+      <div class="irr-panel" id="irrPanel1">
+        <div style="font-size:11px;color:var(--muted);margin-bottom:8px">
+          Soil moisture target % TAW per stage. 100% = full irrigation (any depletion triggers). Lower = deficit.
+        </div>
+        <div class="smt-grid">
+          <div><div class="smt-lbl">Vegetative</div><input type="number" id="smt1" value="100" min="0" max="100" step="5"></div>
+          <div><div class="smt-lbl">Flowering</div><input type="number" id="smt2" value="100" min="0" max="100" step="5"></div>
+          <div><div class="smt-lbl">Yield form.</div><input type="number" id="smt3" value="100" min="0" max="100" step="5"></div>
+          <div><div class="smt-lbl">Ripening</div><input type="number" id="smt4" value="50" min="0" max="100" step="5"></div>
+        </div>
+        <div class="fg3" style="margin-top:10px;margin-bottom:0">
+          <div><label class="fl">Max depth / event mm</label><input type="number" id="iMaxDep" value="25" min="1" max="150" step="5"></div>
+          <div><label class="fl">App. efficiency %</label><input type="number" id="iAppEff" value="100" min="50" max="100" step="5"></div>
+          <div><label class="fl">Max seasonal mm</label><input type="number" id="iMaxSeas" value="500" min="0" max="3000" step="50"></div>
+        </div>
+      </div>
+      <!-- Fixed interval panel -->
+      <div class="irr-panel" id="irrPanel2">
+        <div class="fg3" style="margin-bottom:0">
+          <div><label class="fl">Interval days after R1</label><input type="number" id="iInterval" value="7" min="1" max="30" step="1"></div>
+          <div><label class="fl">Depth per event mm</label><input type="number" id="iFixedDep" value="25" min="1" max="150" step="5"></div>
+          <div><label class="fl">Max seasonal mm</label><input type="number" id="iMaxSeas2" value="500" min="0" max="3000" step="50"></div>
+        </div>
+      </div>
+
+      <!-- p depletion slider -->
+      <div class="slider-wrap" style="margin-top:12px">
+        <div class="slider-top">
+          <span class="slider-lbl">Water stress threshold p (FAO-56 Ks)</span>
+          <span class="slider-val" id="pDepDisp">55%</span>
+        </div>
+        <input type="range" id="pDepT" min="20" max="80" step="5" value="55"
+               oninput="document.getElementById('pDepDisp').textContent=this.value+'%'">
+        <div class="slider-hints"><span>20% — high sensitivity</span><span>55% — FAO default</span><span>80% — tolerant</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Soil -->
+  <div class="card" id="cSoil">
+    <div class="card-header" onclick="toggleCard('cSoil')">
+      <span class="card-title"><span class="dot warn"></span>Soil parameters</span>
+      <span class="card-chevron">▾</span>
+    </div>
+    <div class="card-body">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
+        <label class="fl" style="margin:0;white-space:nowrap">Texture preset</label>
+        <select id="soilPr" onchange="applyPreset()" style="flex:1">
+          <option value="">— select to auto-fill —</option>
+          <option value="sand">Sand</option><option value="loamy_sand">Loamy sand</option>
+          <option value="sandy_loam">Sandy loam</option><option value="loam">Loam</option>
+          <option value="silt_loam">Silt loam</option><option value="silt">Silt</option>
+          <option value="silty_clay_loam" selected>Silty clay loam (site default)</option>
+          <option value="clay_loam">Clay loam</option><option value="clay">Clay</option>
+        </select>
+      </div>
+      <div class="fg3" style="margin-bottom:8px">
+        <div><label class="fl">θsat</label><input type="number" id="sSat" value="0.471" step="0.005" oninput="onSoilChg()"></div>
+        <div><label class="fl">θFC</label><input type="number" id="sFC"  value="0.366" step="0.005" oninput="onSoilChg()"></div>
+        <div><label class="fl">θWP</label><input type="number" id="sWP"  value="0.208" step="0.005" oninput="onSoilChg()"></div>
+      </div>
+      <div class="fg2" style="margin-bottom:8px">
+        <div><label class="fl">Profile depth m</label><input type="number" id="sDpth" value="1.50" step="0.1" min="0.3" max="2.0" oninput="onSoilChg()"></div>
+        <div><label class="fl">Ksat mm/day</label><input type="number" id="sKsat" value="95" step="10" min="10" oninput="onSoilChg()"></div>
+      </div>
+      <!-- Init water slider -->
+      <div class="slider-wrap">
+        <div class="slider-top">
+          <div>
+            <div class="slider-lbl">Initial soil water at planting</div>
+            <div style="font-family:var(--mono);font-size:9px;color:var(--muted)">0% = wilting point · 100% = field capacity</div>
+          </div>
+          <div style="text-align:right">
+            <span class="slider-val" id="initPct">100%</span>
+            <div id="initMm" style="font-family:var(--mono);font-size:9px;color:var(--muted)">= — mm</div>
+          </div>
+        </div>
+        <input type="range" id="sInitPct" min="0" max="100" step="5" value="100" oninput="onSoilChg()">
+        <div class="slider-hints"><span>0% — at WP (dry)</span><span>50%</span><span>100% — at FC</span></div>
+      </div>
+      <!-- Soil water column preview -->
+      <div style="margin-top:10px">
+        <div class="soil-bar">
+          <div class="sb-wp" id="sbWP" style="width:18%"></div>
+          <div class="sb-ini" id="sbIni" style="width:24%"></div>
+          <div class="sb-av" id="sbAv" style="width:24%"></div>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-family:var(--mono);font-size:9px;color:var(--muted);margin-bottom:8px">
+          <span style="color:#8b5e42">WP</span><span style="color:var(--accent2)">Init water</span>
+          <span style="color:#1c3a5e">Available to FC</span>
+        </div>
+        <div class="soil-stats">
+          <div class="ss"><div class="ssv" id="pvTAW">—</div><div class="ssl">TAW mm</div></div>
+          <div class="ss"><div class="ssv" id="pvISW" style="color:var(--accent2)">—</div><div class="ssl">Init SW mm</div></div>
+          <div class="ss"><div class="ssv" id="pvWP">—</div><div class="ssl">WP mm</div></div>
+          <div class="ss"><div class="ssv" id="pvFC">—</div><div class="ssl">FC mm</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Day 1 weather (daily mode) -->
+  <div class="card" id="cD1">
+    <div class="card-header" onclick="toggleCard('cD1')">
+      <span class="card-title"><span class="dot hot"></span>Day 1 weather (planting day)</span>
+      <span class="card-chevron">▾</span>
+    </div>
+    <div class="card-body">
+      <div class="fg4">
+        <div><label class="fl">Tmin °C</label><input type="number" id="d1Tn" value="11.8" step="0.1"></div>
+        <div><label class="fl">Tmax °C</label><input type="number" id="d1Tx" value="31.4" step="0.1"></div>
+        <div><label class="fl">Rain mm</label><input type="number" id="d1R" value="0" step="0.1" min="0"></div>
+        <div><label class="fl">ETo mm ⚠</label><input type="number" id="d1E" value="6.6" step="0.1" min="0.1"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Season weather (eval mode) -->
+  <div class="card" id="cWx" style="display:none">
+    <div class="card-header" onclick="toggleCard('cWx')">
+      <span class="card-title"><span class="dot blue"></span>Season weather data</span>
+      <span class="card-chevron">▾</span>
+    </div>
+    <div class="card-body">
+      <div class="note">
+        <strong>Smart parser</strong> — detects column names, date formats (DOY, Day/Month/Year, YYYY-MM-DD),
+        separators, and ETo column automatically. Minimum 50 days required.
+      </div>
+      <div class="fup" id="fupArea" ondragover="fupDrag(event,true)" ondragleave="fupDrag(event,false)" ondrop="fupDrop(event)">
+        <input type="file" id="wxFile" accept=".txt,.csv" onchange="fupRead(this.files[0])">
+        <div class="fup-text">📄 Click to browse or drag &amp; drop  ·  .txt or .csv</div>
+        <div class="fup-name" id="fupName"></div>
+      </div>
+      <div class="parse-report" id="parseReport"></div>
+      <div class="or-div">or paste directly</div>
+      <textarea id="wxTxt" placeholder="Day Month Year Tmin Tmax Rain ETo&#10;1 5 2020 11.8 31.4 0 6.6&#10;..." oninput="clearFup()" style="min-height:90px"></textarea>
+      <div style="font-family:var(--mono);font-size:10px;color:var(--danger);min-height:14px;margin-top:5px" id="wxErr"></div>
+      <div class="row" style="margin-top:8px">
+        <button class="btn-secondary" style="height:28px;font-size:11px;padding:0 10px" onclick="loadDemo()">Load Memphis 5N demo</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="row">
+    <button class="btn-secondary" onclick="resetAll()">Reset</button>
+    <button class="btn-primary" onclick="startSim()">Run simulation →</button>
+    <span class="err" id="runErr"></span>
+  </div>
+
+</div><!-- /p1 -->
+
+<!-- ═══ PAGE 2 — SIMULATION ═══════════════════════════════════════════════════ -->
+<div class="page" id="p2">
+
+  <!-- Header -->
+  <div class="sim-hdr" id="simHdr">
+    <div style="flex:1;min-width:0">
+      <div style="font-family:var(--display);font-weight:700;font-size:14px;margin-bottom:4px">Season simulation</div>
+      <div class="sim-meta" id="simMeta">—</div>
+    </div>
+    <div class="sim-chips" id="simChips"></div>
+  </div>
+
+  <!-- Daily input bar -->
+  <div class="daily-bar" id="dbar">
+    <div class="daily-inner">
+      <span class="daily-lbl">TODAY'S WEATHER</span>
+      <div class="dw"><div class="dw-lbl">TMIN °C</div><input class="di" type="number" id="inTn" step="0.1" placeholder="°C"></div>
+      <div class="dw"><div class="dw-lbl">TMAX °C</div><input class="di" type="number" id="inTx" step="0.1" placeholder="°C"></div>
+      <div class="dw"><div class="dw-lbl">RAIN mm</div><input class="di" type="number" id="inR" value="0" step="0.1" min="0"></div>
+      <div class="dw"><div class="dw-lbl">ETO mm ⚠</div><input class="di" type="number" id="inE" step="0.1" min="0.1" placeholder="req."></div>
+      <button class="btn-step" onclick="stepDay()">ADVANCE →</button>
+      <span class="day-info" id="dayInfo">—</span>
+    </div>
+  </div>
+
+  <!-- Stress block -->
+  <div class="stress-block stress-ok" id="sblk">
+    <div class="sb-top">
+      <span class="sb-title" id="sbTitle">No water stress</span>
+      <span class="sb-ks" id="sbKs" style="color:var(--accent)">Ks 1.00</span>
+    </div>
+    <div class="sw-track"><div class="sw-fill" id="swFill" style="width:80%;background:var(--accent)"></div></div>
+    <div class="sw-labels"><span>WP</span><span id="rawLbl" style="color:var(--warn)">← p threshold</span><span>FC</span></div>
+    <div class="sb-stats">
+      <div class="sbs"><div class="sbsv" id="sbCC">—</div><div class="sbsl">Canopy cover</div></div>
+      <div class="sbs"><div class="sbsv" id="sbSW">—</div><div class="sbsl">SW% TAW</div></div>
+      <div class="sbs"><div class="sbsv" id="sbETc">—</div><div class="sbsl">ETc mm/day</div></div>
+      <div class="sbs"><div class="sbsv" id="sbZr">—</div><div class="sbsl">Root depth m</div></div>
+    </div>
+  </div>
+
+  <!-- Stage pills -->
+  <div class="stage-row" id="strow">
+    <span class="stage-pill" id="sp_Emergence" style="background:#dafbe1;color:var(--accent);border-color:#aceebb">EMERGENCE</span>
+    <span class="stage-pill" id="sp_V0"         style="background:#dafbe1;color:#1a7f37;border-color:#aceebb">V0</span>
+    <span class="stage-pill" id="sp_R0"         style="background:#fff8c5;color:var(--warn);border-color:#e3b341">R0</span>
+    <span class="stage-pill" id="sp_R1"         style="background:#ddf4ff;color:var(--accent2);border-color:#80ccff">R1 · FLOWERING</span>
+    <span class="stage-pill" id="sp_R35"        style="background:#fff0ee;color:var(--hot);border-color:#ffb8b0">R3.5 · POD SET</span>
+    <span class="stage-pill" id="sp_R5"         style="background:#ffebe9;color:var(--danger);border-color:#ffb8b0">R5 · SEED FILL</span>
+    <span class="stage-pill" id="sp_R7"         style="background:var(--surface2);color:var(--muted);border-color:var(--border)">R7 · MATURE</span>
+  </div>
+
+  <!-- CC chart -->
+  <div class="chart-card">
+    <div class="ct">Canopy cover progression (GDD-calibrated)</div>
+    <div class="leg">
+      <span class="li"><span class="lsq" style="background:var(--accent)"></span>CC %</span>
+      <span class="li" style="font-size:9px;opacity:.6">Vertical lines = SOYDEV stage dates · CGC runs on GDD thermal time</span>
+    </div>
+    <div style="position:relative;height:200px"><canvas id="ccChart"></canvas></div>
+  </div>
+
+  <!-- Water balance chart -->
+  <div class="chart-card">
+    <div class="ct">Rainfall · Transpiration · Evaporation · Soil depletion</div>
+    <div class="leg">
+      <span class="li"><span class="lsq" style="background:var(--accent2)"></span>Rainfall</span>
+      <span class="li"><span class="lsq" style="background:var(--accent)"></span>Tr (−mm)</span>
+      <span class="li"><span class="lsq" style="background:#3fb950;opacity:.5"></span>Es (−mm)</span>
+      <span class="li"><span class="lln" style="border-color:var(--warn)"></span>Depletion% TAW (right)</span>
+    </div>
+    <div style="position:relative;height:220px"><canvas id="wxChart"></canvas></div>
+  </div>
+
+  <!-- Results -->
+  <div id="resBlock" style="display:none">
+    <div style="font-family:var(--display);font-weight:700;font-size:15px;margin-bottom:10px">Season results</div>
+    <div class="res-grid" id="resGrid">
+      <div class="rtile"><div class="rtlbl">Grain yield</div><div class="rtval" id="rYld">—</div><div class="rtunit">Mg / ha</div></div>
+      <div class="rtile"><div class="rtlbl">Biomass</div><div class="rtval" id="rBio">—</div><div class="rtunit">Mg / ha</div></div>
+      <div class="rtile"><div class="rtlbl">Season ETc</div><div class="rtval" id="rETc">—</div><div class="rtunit">mm</div></div>
+      <div class="rtile"><div class="rtlbl">Total rainfall</div><div class="rtval" id="rRain">—</div><div class="rtunit">mm</div></div>
+    </div>
+    <div class="rtile" id="irrTile" style="display:none;margin-bottom:8px">
+      <div class="rtlbl">Total irrigation</div><div class="rtval" id="rIrr">—</div><div class="rtunit">mm</div>
+    </div>
+  </div>
+
+  <div style="text-align:center;margin-top:8px">
+    <button class="btn-secondary" onclick="goPage(1)">← New simulation</button>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// SOIL PRESETS (Rawls et al. 1982)
+// ============================================================
+const PRESETS={
+  sand:{s:.437,fc:.091,wp:.033,k:6000},loamy_sand:{s:.437,fc:.125,wp:.055,k:3500},
+  sandy_loam:{s:.453,fc:.207,wp:.095,k:1100},loam:{s:.463,fc:.270,wp:.117,k:330},
+  silt_loam:{s:.450,fc:.310,wp:.130,k:500},silt:{s:.460,fc:.320,wp:.120,k:450},
+  silty_clay_loam:{s:.471,fc:.366,wp:.208,k:95},clay_loam:{s:.464,fc:.342,wp:.197,k:75},
+  clay:{s:.475,fc:.382,wp:.272,k:45}
+};
+function applyPreset(){const k=document.getElementById('soilPr').value;if(!k||!PRESETS[k])return;const p=PRESETS[k];document.getElementById('sSat').value=p.s.toFixed(3);document.getElementById('sFC').value=p.fc.toFixed(3);document.getElementById('sWP').value=p.wp.toFixed(3);document.getElementById('sKsat').value=p.k;onSoilChg();}
+function soilParams(){const fc=+document.getElementById('sFC').value,wp=+document.getElementById('sWP').value,sat=+document.getElementById('sSat').value,dep=+document.getElementById('sDpth').value,ksat=+document.getElementById('sKsat').value,pct=+document.getElementById('sInitPct').value;const n=Math.max(3,Math.round(dep/0.1));const TAW=(fc-wp)*n*100,WPmm=wp*n*100,FCmm=fc*n*100,initSW=WPmm+(pct/100)*TAW,initTh=wp+(pct/100)*(fc-wp);return{fc,wp,sat,dep,ksat,n,TAW,WPmm,FCmm,initSW,initTh,pct};}
+function onSoilChg(){const sp=soilParams();document.getElementById('initPct').textContent=sp.pct+'%';document.getElementById('initMm').textContent='= '+sp.initSW.toFixed(0)+' mm avail';const wpF=sp.WPmm/sp.FCmm*100,iniF=(sp.initSW-sp.WPmm)/sp.FCmm*100;document.getElementById('sbWP').style.width=Math.max(0,wpF).toFixed(1)+'%';document.getElementById('sbIni').style.width=Math.max(0,iniF).toFixed(1)+'%';document.getElementById('sbAv').style.width=Math.max(0,100-wpF-iniF).toFixed(1)+'%';document.getElementById('pvTAW').textContent=sp.TAW.toFixed(0)+' mm';document.getElementById('pvISW').textContent=sp.initSW.toFixed(0)+' mm';document.getElementById('pvWP').textContent=sp.WPmm.toFixed(0)+' mm';document.getElementById('pvFC').textContent=sp.FCmm.toFixed(0)+' mm';}
+
+// ============================================================
+// SOYDEV ENGINE
+// ============================================================
+class Soydev{
+  constructor(MG,lat,dep,stem){
+    const m=MG;this.lat=lat;this.dep=dep;this.ph=0;this.ac=0;this.done=false;this.stages={};
+    this._att=0;this._ra=false;this._ar=0;
+    this.Pv0=12.759-0.388*m-0.058*m*m;this.Cv0=27.275-0.493*m-0.066*m*m;
+    this.Rv0=0.0294+0.1561/m;this.Rr01=(0.2551+0.0965*m)/(1+2.1107*m);
+    this.Rr15=Math.max(0.01,0.075-0.0085*m);this.Pr15=12.7345-0.142*m-0.0577*m*m;
+    this.Cr15=19.0551-0.1729*m-0.0907*m*m;this.Rr35=this.Rr15/0.613;
+    this.Rr17=(0.0563+0.0228*m)/(1+1.9683*m);this.Pr17=10.6595+2.9706/m;this.Pc17=16.1257+4.3143/m;
+    if(stem==='semi'){this.rNA=0.42;}else{this.rNA=0.43;}
+    this.nodeCount=0;this.daysVD=0;this.vd=false;
+  }
+  fT(T,a,b,c){if(T<=a||T>=c)return 0;const k=Math.log(2)/Math.log((c-a)/(b-a));return Math.max(0,(2*(T-a)**k*(b-a)**k-(T-a)**(2*k))/(b-a)**(2*k));}
+  fP(P,Po,Pc,m=3){if(P<Po)return 1;if(P>Pc)return 0;const a=Math.log(2)/Math.log((Pc-Po)/m+1);return Math.max(0,Math.min(1,(((P-Po)/m+1)*((Pc-P)/(Pc-Po))**((Pc-Po)/m))**a));}
+  dl(doy,el){const phi=Math.PI/180*this.lat,d=Math.PI/180*23.45*Math.sin(Math.PI/180*360*(284+doy)/365),h=Math.PI/180*el,x=(Math.sin(h)-Math.sin(phi)*Math.sin(d))/(Math.cos(phi)*Math.cos(d));if(x<=-1)return 24;if(x>=1)return 0;return 2*Math.acos(x)*24/(2*Math.PI);}
+  step(T,doy){
+    if(this.done)return;
+    if(this.ph===0){if(!this._ra){this._att+=Math.max(0,T-5);if(this._att>=40)this._ra=true;}else{this._ar+=Math.max(0,T-5);const H=5*(1-Math.exp(-0.0128*this._ar**4.57));if(H>this.dep+0.6){this.stages.Emergence=doy;this.ph++;this.ac=0;}}}
+    else if(this.ph===1){this.ac+=0.199*this.fT(T,5,31.5,45);if(this.ac>=1){this.stages.V0=doy;this.ph++;this.ac=0;}}
+    else if(this.ph===2){this.ac+=this.Rv0*this.fP(this.dl(doy,-6),this.Pv0,this.Cv0);if(this.ac>=1){this.stages.R0=doy;this.ph++;this.ac=0;}}
+    else if(this.ph===3){this.ac+=this.Rr01*this.fT(T,7,32.4,41.9);if(this.ac>=1){this.stages.R1=doy;this.ph++;this.ac=0;}}
+    else if(this.ph===4){this.ac+=this.Rr35*this.fT(T,3.6,25,40)*this.fP(this.dl(doy,-0.83),this.Pr15,this.Cr15);if(this.ac>=1){this.stages['R3.5']=doy;this.ph++;this.ac=0;}}
+    else if(this.ph===5){this.ac+=this.Rr15*this.fT(T,3.6,25,40)*this.fP(this.dl(doy,-0.83),this.Pr15,this.Cr15);if(this.ac>=1){this.stages.R5=doy;this.ph++;this.ac=0;}}
+    else if(this.ph===6){
+      const rmax=SIM&&SIM.rmaxOverride?SIM.rmaxOverride:this.Rr17;
+      this.ac+=rmax*this.fT(T,0,21.5,38.7)*this.fP(this.dl(doy,-0.83),this.Pr17,this.Pc17);
+      if(this.ac>=1){this.stages.R7=doy;this.done=true;}
+    }
+    // Node count
+    if(this.ph>=4&&!this.vd)this.vd=true;
+    if(this.ph>=1&&this.ph<=5){
+      const A=1.149,B=0.100,C=0.090;
+      const cf=this.vd?Math.max(0,A*(B-Math.exp(-C*this.daysVD))):1.0;
+      if(this.vd)this.daysVD++;
+      this.nodeCount+=this.rNA*this.fT(T,7.6,31,40)*cf;
+    }
+  }
+}
+
+// ============================================================
+// AQUACROP CONSTANTS
+// ============================================================
+const SB={CCx:0.99,CGC_GDD:0.0142,CDC_GDD:0.00819,WP:15,WPy:60,HI0:.40,HIini:.01,
+  Kcb:1.1,fage:.3,a_Tr:1,ETadj:1,p_up:[.15,.50,.70,.85],p_lo:[.65,1,1,1],fshape_w:[3,3,3,1],
+  beta:12,Aer:10,fshape_r:1.5,Zmin:.3,Zmax:1.5,PctZmin:70,fshape_ex:-6,MaxFlowPct:100/3,
+  CCmin:.05,Tbase:5,Tupp:30};
+const CC0=330000*5*1e-8;
+
+function gddDay(tn,tx){const tb=SB.Tbase,tu=SB.Tupp;return Math.max(0,(Math.max(tb,Math.min(tu,tn))+Math.max(tb,Math.min(tu,tx)))/2-tb);}
+function fCO2(ppm){const r=369.41;if(ppm<=r)return 1;const fw=ppm>=550?1:1-(550-ppm)/(550-r);const bsted=0.000138,bface=0.001165,fsink=0.5;const o=(ppm/r)/(1+(ppm-r)*((1-fw)*bsted+fw*(bsted*fsink+bface*(1-fsink))));const fsh=-4.61824-3.43831*fsink-5.32587*fsink*fsink;const rel=(ppm-r)/(2000-r);const nw=1+0.58*((Math.exp(rel*fsh)-1)/(Math.exp(fsh)-1));return(ppm<=550&&o<nw)?o:nw;}
+
+// Water stress
+function waterStress(Dr,TAW,et0,tES=0){
+  const pu=[...SB.p_up],pl=[...SB.p_lo];
+  if(SB.ETadj)for(let i=0;i<3;i++){pu[i]+=.04*(5-et0)*Math.log10(10-9*pu[i]);pl[i]+=.04*(5-et0)*Math.log10(10-9*pl[i]);}
+  if(tES>0)pu[2]*=(1-SB.beta/100);
+  const t=Math.max(TAW,1e-9);
+  const Dr2=pu.map((p,i)=>{const lo=pl[i];if(Dr<=p*t)return 0;if(Dr>=lo*t)return 1;return 1-(lo-Dr/t)/(lo-p);});
+  const Ks=SB.fshape_w.slice(0,3).map((fw,i)=>fw===0?1-Dr2[i]:Math.max(0,1-(Math.exp(Dr2[i]*fw)-1)/(Math.exp(fw)-1)));
+  return{Exp:Math.max(0,Math.min(1,Ks[0])),Sto:Math.max(0,Math.min(1,Ks[1])),Sen:Math.max(0,Math.min(1,Ks[2])),Pol:Math.max(0,1-Dr2[3])};
+}
+
+// CC development (CalendarType=2 GDD-based)
+function ccDev(CCo,CCx,CGC,CDC,dt,mode,CCx0){
+  let cc;
+  if(mode==='Growth'){cc=CCo*Math.exp(CGC*dt);if(cc>CCx/2)cc=CCx-0.25*(CCx/CCo)*CCx*Math.exp(-CGC*dt);cc=Math.min(cc,CCx);}
+  else{if(CCx<.001)return 0;cc=CCx*(1-.05*(Math.exp(dt*CDC*3.33*((CCx+2.29)/(CCx0+2.29))/(CCx+2.29))-1));}
+  return Math.max(0,Math.min(1,cc));
+}
+
+// Root zone water
+function rzWater(soil,Zr){Zr=Math.max(SB.Zmin,Zr);let WA=0,WFC=0,WP=0,d=0;for(const l of soil){if(d>=Zr)break;const cov=Math.min(l.dz,Zr-d),f=cov/l.dz;WA+=f*1000*l.th*l.dz;WFC+=f*1000*l.fc*l.dz;WP+=f*1000*l.wp*l.dz;d+=l.dz;}return{TAW:Math.max(WFC-WP,0),Dr:Math.min(Math.max(WFC-WA,0),Math.max(WFC-WP,0)),WA:Math.max(0,WA)};}
+
+// Root depth
+function rootDepth(dap,emg,r1,Zmax,profDepth,trRatio){if(dap<=0)return SB.Zmin;const Zm=Math.min(Zmax,profDepth),Zi=SB.Zmin*(SB.PctZmin/100),t0=Math.round(emg/2),tmax=r1||92;function Zrp(t){if(t>=tmax)return Zm;if(t<=t0)return Zi;const X=(t-t0)/Math.max(tmax-t0,1);return Zi+(Zm-Zi)*Math.pow(X,1/SB.fshape_r);}const ZrOld=Math.max(SB.Zmin,Zrp(dap-1)),Zr=Math.max(SB.Zmin,Zrp(dap));let dZr=Zr-ZrOld;if(trRatio<.9999){const f=(Math.exp(trRatio*SB.fshape_ex)-1)/(Math.exp(SB.fshape_ex)-1);dZr*=f;}return Math.max(SB.Zmin,ZrOld+dZr);}
+
+// CC step — GDD-based (CalendarType=2)
+function ccStep(st,cal,ksw,gddToday){
+  if(!cal||!st.growing)return Object.assign({},st,{cc:0,cc_ns:0,cc_adj:0,ccx_act:0,ccx_w:0});
+  const CGC=SIM&&SIM.cgcOverride?SIM.cgcOverride:SB.CGC_GDD;
+  const CDC=SB.CDC_GDD;
+  // tCC = GDD from sowing (GDD-based calendar)
+  const tCC=st.gdd_cum,dt=gddToday;
+  const emg=cal.emg_gdd,CanDevEnd=cal.cde_gdd,Sen=cal.sen_gdd,Mat=cal.mat_gdd;
+  let cc_ns=st.cc_ns,ccx_ns=st.ccx_act_ns;
+  // Potential CC
+  if(tCC<emg||tCC>Mat)cc_ns=0;
+  else if(tCC<CanDevEnd){cc_ns=cc_ns<=CC0?CC0*Math.exp(CGC*dt):ccDev(CC0,.98*SB.CCx,CGC,CDC,tCC-emg,'Growth',SB.CCx);ccx_ns=cc_ns;}
+  else if(tCC>CanDevEnd){if(tCC<Sen){cc_ns=st.cc_ns;ccx_ns=cc_ns;}else{cc_ns=ccDev(CC0,ccx_ns,CGC,CDC,tCC-Sen,'Decline',ccx_ns);}}
+  // Actual CC with Ks_Exp
+  let cc=st.cc,cc0a=st.cc0a,ccx_act=st.ccx_act,ccx_w=st.ccx_w,t_es=st.t_es;
+  const cc_prev=st.cc;
+  if(tCC<emg||tCC>Mat){cc=0;cc0a=CC0;}
+  else if(tCC<CanDevEnd){
+    if(cc_prev<=cc0a)cc=cc0a*Math.exp(CGC*dt);
+    else if(cc_prev<.9799*SB.CCx){
+      const CGCa=CGC*ksw.Exp;
+      if(CGCa>0){const CCXa=Math.min(SB.CCx,Math.max(cc_prev,cc_prev+CGCa*(SB.CCx-cc_prev)/Math.max(CGC,1e-9)));let tReq=0;try{tReq=cc_prev<=CC0?0:cc_prev<CCXa/2?Math.log(cc_prev/CC0)/CGCa:Math.log((.25*CCXa*CCXa/CC0)/(CCXa-cc_prev))/CGCa;tReq=Math.max(0,tReq);}catch(e){}cc=ccDev(CC0,CCXa,CGCa,CDC,tReq+dt,'Growth',CCXa);}else cc=cc_prev;
+    }else cc=ccDev(CC0,SB.CCx,CGC,CDC,tCC-emg,'Growth',SB.CCx);
+    if(cc>ccx_act)ccx_act=cc;
+  }else if(tCC>CanDevEnd){
+    ccx_w=ccx_act;
+    if(tCC<Sen)cc=cc_prev;
+    else{const CDCa=CDC*((ccx_act+2.29)/(SB.CCx+2.29));cc=ccDev(cc0a,ccx_act,CGC,CDCa,tCC-Sen,'Decline',ccx_act);}
+    if(cc<.001)cc=0;
+  }
+  const cc_adj=(1.72*cc)-cc*cc+.3*cc*cc*cc;
+  return{cc,cc_ns,cc_adj,cc0a,ccx_act,ccx_w,t_es,ccx_act_ns:ccx_ns};
+}
+
+// Transpiration, evaporation, drainage, water addition
+function soilEvap(ccAdj,et0,wsurf,rain,irr){const Kex=Math.max(0,1.1*(1-ccAdj)),EsPot=Kex*et0;let ws=wsurf;if(rain+irr>0)ws=Math.min(22.5,ws+rain+irr);const REW=9;const Es=ws>=REW?EsPot:Math.max(0,ws/REW)*EsPot;ws=Math.max(0,ws-Es);return{Es:Math.max(0,Es),wsurf:ws};}
+function drainSoil(soil){let dp=0;for(let i=0;i<soil.length;i++){const l=soil[i];const ex=Math.max(0,l.th-l.fc),d=Math.min(ex,l.ksat/(l.dz*1000));l.th-=d;if(i<soil.length-1){const nc=soil[i+1];const cap=Math.max(0,nc.sat-nc.th);const add=Math.min(d*l.dz/nc.dz,cap);nc.th+=add;dp+=Math.max(0,d-add*nc.dz/l.dz)*l.dz*1000;}else dp+=d*l.dz*1000;}return Math.max(0,dp);}
+function addW(soil,mm,Zr){let rem=mm,d=0;for(const l of soil){if(d>=Zr||rem<=0)break;const cap=Math.max(0,(l.fc-l.th))*l.dz*1000;const add=Math.min(rem,cap);l.th+=add/(l.dz*1000);rem-=add;d+=l.dz;}return Math.max(0,rem);}
+function deplW(soil,mm,Zr){let rem=mm,d=0;for(const l of soil){if(d>=Zr||rem<=0)break;const av=Math.max(0,(l.th-l.wp))*l.dz*1000;const tk=Math.min(rem,av);l.th=Math.max(l.wp,l.th-tk/(l.dz*1000));rem-=tk;d+=l.dz;}}
+
+// Biomass
+function biomassStep(dap,hi_ref,Tr,TrPot,et0,fCO2v,r5_dap,YldFCD){
+  const HIt=r5_dap?dap-r5_dap:0;let fswitch=0;if(hi_ref>0&&YldFCD>0){fswitch=HIt<YldFCD/3?HIt/(YldFCD/3):1;}
+  const WPadj=SB.WP*(1-(1-SB.WPy/100)*fswitch)*fCO2v;
+  return Math.max(0,WPadj*(Tr/Math.max(et0,.001)));
+}
+
+// Smart weather parser (full multi-format)
+function smartParseWx(txt){
+  const lines=txt.trim().split('\n').map(l=>l.replace(/\r/,'').trim()).filter(l=>l&&!l.startsWith('#'));
+  if(!lines.length)return{rows:[],report:'No data.'};
+  const sep=l=>{const c={',':(l.match(/,/g)||[]).length,'\t':(l.match(/\t/g)||[]).length,';':(l.match(/;/g)||[]).length};const b=Object.entries(c).sort((a,b2)=>b2[1]-a[1])[0];return b[1]>0?b[0]:null;};
+  const s=sep(lines[0]);const split=l=>s?l.split(s).map(x=>x.trim()):l.trim().split(/\s+/);
+  const isHdr=l=>split(l).some(c=>isNaN(+c)&&c.length>0);
+  let hdrs=null,ds=0;if(isHdr(lines[0])){hdrs=split(lines[0]).map(h=>h.toLowerCase().replace(/[^a-z0-9]/g,'_').replace(/_+/g,'_').replace(/^_|_$/g,''));ds=1;}
+  const fi=pats=>hdrs?pats.reduce((a,p)=>{if(a>=0)return a;return hdrs.findIndex(h=>p.test(h))},-1):-1;
+  const idoy=fi([/^doy$/,/^jday/,/^julian/,/^yday/]);const iday=fi([/^day$/,/^dd$/,/^d$/]);
+  const imon=fi([/^month$/,/^mon$/,/^mm$/,/^mo$/]);const iyr=fi([/^year$/,/^yr$/,/^yyyy$/]);
+  const idate=fi([/^date$/,/^datetime$/]);
+  const itn=fi([/^tmin/,/^min_?temp/,/^lo$/,/^tmin_c$/]);const itx=fi([/^tmax/,/^max_?temp/,/^hi$/,/^tmax_c$/]);
+  const itm=fi([/^tmean/,/^tavg/,/^tave/,/^t_mean/]);
+  const ir=fi([/^rain/,/^precip/,/^prcp/,/^ppt$/,/^precipitation/]);
+  const ie=fi([/^et[o0]$/,/^et[o0]_/,/^reference_?et/,/^evapot/,/^pe$/]);
+  function d2doy(d,mo,yr){const s2=new Date(yr,0,0),t=new Date(yr,mo-1,d);return Math.round((t-s2)/864e5);}
+  function dateStr(s2){let m=s2.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);if(m)return{doy:d2doy(+m[3],+m[2],+m[1]),yr:+m[1]};m=s2.match(/^(\d{1,2})[\/\-\.](\d{1,2})[\/\-\.](\d{4})$/);if(m){const a=+m[1],b=+m[2],y=+m[3];return a>12?{doy:d2doy(a,b,y),yr:y}:{doy:d2doy(b,a,y),yr:y};}return null;}
+  const rows=[];let skip=0;
+  for(let i=ds;i<lines.length;i++){
+    const cols=split(lines[i]);const g=idx=>idx>=0&&idx<cols.length?+cols[idx]:NaN;
+    let doy=NaN,tn=NaN,tx=NaN,rain=0,eto=NaN;
+    if(idoy>=0)doy=g(idoy);
+    else if(idate>=0){const r=dateStr(cols[idate]||'');if(r)doy=r.doy;}
+    else if(iday>=0&&imon>=0){const d=g(iday),mo=g(imon),yr=iyr>=0?g(iyr):2020;if(!isNaN(d)&&!isNaN(mo))doy=d2doy(d,mo,yr);}
+    else if(!hdrs&&cols.length>=5&&+cols[0]<=31&&+cols[1]<=12&&+cols[2]>1900){doy=d2doy(+cols[0],+cols[1],+cols[2]);tn=+cols[3];tx=+cols[4];rain=+cols[5]||0;eto=+cols[6]||NaN;}
+    else if(!hdrs&&cols.length>=5&&+cols[0]>1900){doy=+cols[1];tx=+cols[3];tn=+cols[4];rain=+cols[6]||0;eto=+cols[7]||NaN;}
+    else if(!hdrs&&cols.length>=2){doy=+cols[0];}
+    if(itn>=0)tn=g(itn);if(itx>=0)tx=g(itx);
+    if(itm>=0&&(isNaN(tn)||isNaN(tx))){const tm=g(itm);if(!isNaN(tm)){tn=tm-5;tx=tm+5;}}
+    if(ir>=0)rain=Math.max(0,g(ir)||0);if(ie>=0)eto=g(ie);
+    if(isNaN(doy)||isNaN(tn)||isNaN(tx)||isNaN(eto)||eto<=0){skip++;continue;}
+    rows.push({doy:Math.round(doy),tmin:tn,tmax:tx,tmean:(tn+tx)/2,rain,eto});
+  }
+  rows.sort((a,b)=>a.doy-b.doy);
+  const rpt=`${rows.length} days parsed (${skip} skipped). DOY ${rows[0]?.doy}–${rows[rows.length-1]?.doy}.`;
+  return{rows,report:rpt};
+}
+
+// Demo weather
+const DEMO="1 5 2020 11.8 31.4 0 6.6\n2 5 2020 13.8 29.9 0 5.2\n3 5 2020 10.6 24.7 0 4.1\n4 5 2020 11.5 23.6 3.3 2.8\n5 5 2020 7.5 18.3 0.8 4.5\n6 5 2020 2.3 16.3 0.3 2.7\n7 5 2020 0.1 15.4 0.3 1.6\n8 5 2020 2.3 14 10.9 4\n9 5 2020 -1.2 19.7 0.5 4\n10 5 2020 1.3 13.3 0 4.2\n15 5 2020 9.2 24.9 0 4.8\n20 5 2020 14 21.2 0 2.6\n25 5 2020 16.1 19.7 7.4 1.3\n31 5 2020 13.4 26.4 7.1 5\n1 6 2020 19.8 33 0 8.3\n5 6 2020 18.4 34 3.3 6.3\n10 6 2020 13.8 24.3 6.3 6.4\n15 6 2020 19.8 33.6 0 8.1\n20 6 2020 16.3 28.5 0 3.9\n25 6 2020 15.4 32.7 0 6.6\n30 6 2020 24 31.6 0 4.8\n1 7 2020 18.4 30.2 25.7 5.3\n10 7 2020 16.4 31.4 0 5.2\n15 7 2020 17.6 25.5 1.3 3.1\n20 7 2020 18.6 29.4 7.4 4.4\n25 7 2020 23.9 34 0 6.9\n31 7 2020 15.2 28.1 0 5.1\n1 8 2020 12 28.3 0.8 3.8\n10 8 2020 19.3 30.6 0 5.3\n15 8 2020 13.6 30.5 0 5.3\n20 8 2020 14.4 30.7 0 5\n25 8 2020 17 34.6 0 5.8\n31 8 2020 15.1 26.9 2 5.7\n5 9 2020 10.4 35.4 0 4.9\n8 9 2020 6.8 20.9 23.1 3.9\n15 9 2020 10.5 27.3 0 4.2\n20 9 2020 12.1 26.1 0 5\n25 9 2020 13.1 32.6 0 3.8\n30 9 2020 7.6 24.4 0 5\n5 10 2020 7.6 25.6 0 4.9\n10 10 2020 10.4 26.6 0 3.5\n15 10 2020 0.8 17.1 0 3.3\n20 10 2020 0.8 6.4 0 0.8\n27 10 2020 -5.4 -3.1 0 0.5";
+
+// ============================================================
+// STATE
+// ============================================================
+let MODE='daily',SIM=null,SIM_PROD=0,ccChart=null,wxChart=null;
+
+function goPage(n){document.getElementById('p1').classList.toggle('active',n===1);document.getElementById('p2').classList.toggle('active',n===2);}
+function setMode(m){MODE=m;['daily','eval'].forEach((v,i)=>{const c=v===m;document.getElementById(v==='daily'?'mD':'mE').classList.toggle('sel',c);document.getElementById(v==='daily'?'chkD':'chkE').style.background=c?'var(--accent)':'transparent';});document.getElementById('cD1').style.display=m==='daily'?'block':'none';document.getElementById('cWx').style.display=m==='eval'?'block':'none';}
+function setProd(m){SIM_PROD=m;[0,1,2].forEach(i=>document.getElementById('prod'+i).classList.toggle('sel',i===m));document.getElementById('irrPanel1').classList.toggle('active',m===1);document.getElementById('irrPanel2').classList.toggle('active',m===2);}
+function toggleCard(id){document.getElementById(id).classList.toggle('collapsed');}
+function loadDemo(){document.getElementById('wxTxt').value=DEMO;document.getElementById('wxErr').textContent='';clearFup();}
+function clearFup(){document.getElementById('fupName').style.display='none';document.getElementById('fupArea').classList.remove('loaded');document.getElementById('wxFile').value='';}
+function fupRead(f){if(!f)return;const r=new FileReader();r.onload=e=>{document.getElementById('wxTxt').value=e.target.result;document.getElementById('fupName').textContent=f.name+' ('+Math.round(f.size/1024)+'KB)';document.getElementById('fupName').style.display='block';document.getElementById('fupArea').classList.add('loaded');const p=smartParseWx(e.target.result);if(p.rows.length>0){document.getElementById('parseReport').textContent='✓ '+p.report;document.getElementById('parseReport').style.display='block';}};r.readAsText(f);}
+function fupDrag(e,on){e.preventDefault();document.getElementById('fupArea').classList.toggle('drag',on);}
+function fupDrop(e){e.preventDefault();document.getElementById('fupArea').classList.remove('drag');const f=e.dataTransfer.files[0];if(f)fupRead(f);}
+function dlabel(doy,yr){return new Date(yr,0,doy).toLocaleDateString('en-US',{month:'short',day:'numeric'});}
+function resetAll(){document.getElementById('wxTxt').value='';document.getElementById('wxErr').textContent='';clearFup();document.getElementById('parseReport').style.display='none';setMode('daily');setProd(0);}
+function buildSoil(sp){return Array.from({length:sp.n},()=>({th:sp.initTh,fc:sp.fc,wp:sp.wp,sat:sp.sat,dry:Math.max(.01,sp.wp-.05),dz:.1,ksat:sp.ksat}));}
+
+// GDD-based crop calendar from SOYDEV stage dates + weather
+function buildCalGDD(emg_dap,r1_dap,r35_dap,r5_dap,r7_dap,gddByDap){
+  const g=d=>gddByDap[d]||gddByDap[d-1]||gddByDap[d+1]||0;
+  const emg_gdd=g(emg_dap),r1_gdd=g(r1_dap),r35_gdd=g(r35_dap),r5_gdd=g(r5_dap),r7_gdd=g(r7_dap);
+  const flowCD=r5_dap-r1_dap;
+  // CanDevEnd → R3.5 GDD (canopy stops expanding at pod set)
+  // Senescence → R5  GDD (decline begins at seed fill — matches calibrated standalone)
+  // Correct order: CanDevEnd(R3.5) < Senescence(R5) < Maturity(R7)
+  return{emg_gdd,r1_gdd,r35_gdd,r5_gdd,r7_gdd,
+    cde_gdd:r35_gdd, sen_gdd:r5_gdd,
+    emg_dap,r1_dap,r35_dap,r5_dap,r7_dap,
+    YldFCD:r7_dap-r5_dap,FlowCD:flowCD};
+}
+function buildCalFallback(emg,r1,r35,r5,r7,gddByDap){
+  const r7e=r7||emg+144;
+  return buildCalGDD(emg||9,r1||emg+42,r35||emg+60,r5||emg+86,r7e,gddByDap);
+}
+
+// ============================================================
+// START
+// ============================================================
+function startSim(){
+  const plantStr=document.getElementById('pPlant').value;
+  const[py,pm,pd]=plantStr.split('-').map(Number);
+  const pDate=new Date(py,pm-1,pd);const yr=pDate.getFullYear();
+  const SDOY=Math.round((pDate-new Date(yr,0,0))/864e5);
+  const lat=+document.getElementById('pLat').value,MG=+document.getElementById('pMG').value;
+  const dep=+document.getElementById('pDep').value,stem=document.getElementById('pStem').value;
+  const rmaxOverride=document.getElementById('pRmax').value.trim()?+document.getElementById('pRmax').value:null;
+  const cgcOverride=document.getElementById('pCGC').value.trim()?+document.getElementById('pCGC').value:null;
+  const pDep=+document.getElementById('pDepT').value/100;
+  const irrSMT=[+document.getElementById('smt1').value,+document.getElementById('smt2').value,+document.getElementById('smt3').value,+document.getElementById('smt4').value];
+  const irrMaxDep=+document.getElementById('iMaxDep').value||25;
+  const irrAppEff=+document.getElementById('iAppEff').value||100;
+  const irrMaxSeas=SIM_PROD===2?(+document.getElementById('iMaxSeas2').value||500):(+document.getElementById('iMaxSeas').value||500);
+  const irrInterval=+document.getElementById('iInterval').value||7;
+  const irrFixedDep=+document.getElementById('iFixedDep').value||25;
+  const sp=soilParams();const re=document.getElementById('runErr');
+  if(sp.fc<=sp.wp){re.textContent='FC must exceed WP.';return;}
+  if(sp.sat<=sp.fc){re.textContent='Saturation must exceed FC.';return;}
+  re.textContent='';
+
+  SIM={MODE,SDOY,yr,lat,MG,dep,stem,rmaxOverride,cgcOverride,pDep,irrM:SIM_PROD,
+    irrSMT,irrMaxDep,irrAppEff,irrMaxSeas,irrInterval,irrFixedDep,
+    sp,fCO2:fCO2(415),
+    soil:buildSoil(sp),gddByDap:{},gddCum:0,
+    soydev:new Soydev(MG,lat,dep,stem),stages:{},cal:null,
+    recs:[],irr_cum:0,cumBio:0,
+    st:{dap:0,cc:0,cc_ns:0,cc_adj:0,cc0a:CC0,ccx_act:0,ccx_w:0,t_es:0,ccx_act_ns:0,
+        gdd_cum:0,zr:SB.Zmin,trRatio:1,hi_ref:0,pct_lag:0,yield_form:false,wsurf:0,bio:0}
+  };
+
+  if(rmaxOverride) SIM.soydev.Rr17=rmaxOverride;
+
+  if(MODE==='eval'){
+    const parsed=smartParseWx(document.getElementById('wxTxt').value);
+    if(parsed.rows.length<50){document.getElementById('wxErr').textContent='Need at least 50 days.';return;}
+    document.getElementById('wxErr').textContent='';
+    document.getElementById('parseReport').textContent='✓ '+parsed.report;
+    document.getElementById('parseReport').style.display='block';
+    // SOYDEV pre-pass + GDD accumulation
+    for(const w of parsed.rows.filter(x=>x.doy>=SDOY)){
+      const dap=w.doy-SDOY;SIM.gddCum+=gddDay(w.tmin,w.tmax);SIM.gddByDap[dap]=SIM.gddCum;
+      SIM.soydev.step(w.tmean,w.doy);SIM.stages=Object.assign({},SIM.soydev.stages);
+      if(SIM.soydev.done)break;
+    }
+    SIM.gddCum=0;// Reset for actual run
+    // Build GDD calendar
+    const s=SIM.stages;const S=SDOY;
+    SIM.cal=buildCalGDD(s.Emergence?s.Emergence-S:9,s.R1?s.R1-S:56,s['R3.5']?s['R3.5']-S:78,s.R5?s.R5-S:106,s.R7?s.R7-S:149,SIM.gddByDap);
+    // Reset GDD accumulator then run full water balance
+    SIM.gddByDap={}; SIM.gddCum=0;
+    for(const w of parsed.rows.filter(x=>x.doy>=SDOY)){
+      processDay(w);// Continue past R7 until CC reaches 0 (senescence complete) or data ends
+      const last=SIM.recs[SIM.recs.length-1];
+      if(last&&last.cc<=0.1&&SIM.soydev.done)break;
+    }
+    document.getElementById('dbar').style.display='none';
+  } else {
+    document.getElementById('dbar').style.display='block';
+    const t1=+document.getElementById('d1Tn').value||11.8,t2=+document.getElementById('d1Tx').value||31.4;
+    const r=+document.getElementById('d1R').value||0,e=+document.getElementById('d1E').value||6.6;
+    if(e<=0){re.textContent='ETo must be > 0.';return;}
+    processDay({doy:SDOY,tmin:t1,tmax:t2,tmean:(t1+t2)/2,rain:r,eto:e});
+  }
+
+  const plantDisp=pDate.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
+  const calType=Object.keys(SIM.gddByDap).length>0?'GDD CalType=2':'CD CalType=1';
+  const Rmax_f=((0.0563+0.0228*MG)/(1+1.9683*MG)).toFixed(5);
+  const rmaxDisp=rmaxOverride?`Rmax <b>${rmaxOverride.toFixed(5)}</b> (cal)`:`Rmax <b>${Rmax_f}</b> (MG)`;
+  document.getElementById('simMeta').innerHTML=
+    `<b>${plantDisp}</b> · MG ${MG} · ${lat.toFixed(1)}°N · ${sp.n} layers · θFC${sp.fc.toFixed(3)} θWP${sp.wp.toFixed(3)} · Init ${sp.pct}% TAW (${sp.TAW.toFixed(0)}mm avail · ${sp.initSW.toFixed(0)}mm total) · ${SIM_PROD===0?'Rainfed':SIM_PROD===1?'SMT Threshold':'Fixed interval'} · ${rmaxDisp} · <em>ETo from weather file</em>`;
+  goPage(2);buildCharts();updateDisplay();
+}
+
+// ============================================================
+// PROCESS ONE DAY
+// ============================================================
+function processDay(w){
+  const dap=w.doy-SIM.SDOY;const ETo=w.eto;const Rain=w.rain;
+  // GDD accumulation
+  const gddToday=gddDay(w.tmin,w.tmax);
+  SIM.gddCum+=gddToday;SIM.gddByDap[dap]=SIM.gddCum;
+  // SOYDEV step (daily mode)
+  if(SIM.MODE==='daily'){
+    SIM.soydev.step(w.tmean,w.doy);
+    SIM.stages=Object.assign({},SIM.soydev.stages);
+    // Rebuild GDD calendar when new stage fires
+    const s=SIM.stages;const S=SIM.SDOY;
+    if(s.Emergence){SIM.cal=buildCalGDD(s.Emergence-S,s.R1?s.R1-S:s.Emergence-S+42,s['R3.5']?s['R3.5']-S:s.Emergence-S+60,s.R5?s.R5-S:s.Emergence-S+86,s.R7?s.R7-S:s.Emergence-S+149,SIM.gddByDap);}
+  }
+  if(!SIM.cal){const emg=9;SIM.cal=buildCalGDD(emg,emg+42,emg+60,emg+86,emg+144,SIM.gddByDap);}
+  const cal=SIM.cal;const st=SIM.st;
+  st.dap=dap+1;st.gdd_cum=SIM.gddCum;
+  const profD=SIM.sp.n*.1;
+  const growing=dap>=0;
+  st.growing=growing;
+
+  // Root depth
+  if(growing)st.zr=rootDepth(st.dap,cal.emg_dap,cal.r1_dap,SB.Zmax,profD,st.trRatio);
+  const Zr=Math.max(SB.Zmin,st.zr);
+
+  // Soil physics
+  const dp=drainSoil(SIM.soil);
+  addW(SIM.soil,Rain,Zr);
+  // Irrigation
+  let irr=0;
+  if(growing&&SIM.stages.R1&&!SIM.stages.R7&&SIM.irr_cum<SIM.irrMaxSeas){
+    const rzwi=rzWater(SIM.soil,Zr);const Dr=rzwi.Dr,TAW=rzwi.TAW;const remain=SIM.irrMaxSeas-SIM.irr_cum;
+    if(SIM.irrM===1){
+      const gs=SIM.stages.R5&&w.doy>=SIM.stages.R5?3:SIM.stages.R1&&w.doy>=SIM.stages.R1?1:0;
+      const smt=SIM.irrSMT[gs]||100;const df=Dr/Math.max(TAW,1e-9);
+      if(df>1-smt/100){const eff=((100-SIM.irrAppEff)+100)/100;irr=Math.min(SIM.irrMaxDep,Math.max(0,Dr)*eff,remain);}
+    } else if(SIM.irrM===2){
+      const r1_dap=SIM.stages.R1?SIM.stages.R1-SIM.SDOY:null;
+      if(r1_dap!==null&&(dap-r1_dap)>=0&&(dap-r1_dap)%SIM.irrInterval===0)irr=Math.min(SIM.irrFixedDep,remain);
+    }
+    if(irr>0){addW(SIM.soil,irr,Zr);SIM.irr_cum+=irr;}
+  }
+  drainSoil(SIM.soil);
+
+  // Water stress
+  const rzw=rzWater(SIM.soil,Zr);const Dr=rzw.Dr,TAW=rzw.TAW;
+  const ksw=growing&&TAW>0?waterStress(Dr,TAW,ETo,st.t_es):{Exp:1,Sto:1,Sen:1,Pol:1};
+
+  // CC (GDD-based)
+  const ccState=ccStep(st,cal,ksw,gddToday);
+  Object.assign(st,ccState);
+
+  // Evap / Tr
+  const evRes=soilEvap(st.cc_adj,ETo,st.wsurf,Rain,irr);const Es=evRes.Es;st.wsurf=evRes.wsurf;
+  let TrPot=0,Tr=0;
+  if(growing&&cal.emg_gdd&&st.gdd_cum>=cal.emg_gdd){
+    const Kcb=SB.Kcb;TrPot=Math.max(0,Kcb*st.cc_adj*ETo);Tr=Math.max(0,TrPot)*ksw.Sto;
+    st.trRatio=TrPot>0?Math.min(1,Math.max(0,Tr/TrPot)):1;
+  }
+  const ETc=Tr+Es;if(ETc>0)deplW(SIM.soil,ETc,Zr);
+
+  // Biomass
+  if(growing&&TrPot>0){SIM.cumBio+=biomassStep(dap,st.hi_ref,Tr,TrPot,ETo,SIM.fCO2,cal.r5_dap,cal.YldFCD);}
+  st.bio=SIM.cumBio;
+
+  // HI (simplified logistic from R5)
+  if(growing&&SIM.stages.R5&&dap>=cal.r5_dap){
+    const HIt=dap-cal.r5_dap;
+    if(cal.YldFCD>0){const HIGC=.15;st.hi_ref=Math.min(.40,(SB.HIini*SB.HI0)/(SB.HIini+(SB.HI0-SB.HIini)*Math.exp(-HIGC*HIt)));}
+  }
+
+  const rzw2=rzWater(SIM.soil,Zr);const swPct=Math.max(0,100*(1-rzw2.Dr/Math.max(rzw2.TAW,1e-9)));
+  SIM.recs.push({dap,doy:w.doy,lbl:dlabel(w.doy,SIM.yr),
+    cc:+(st.cc*100).toFixed(1),cc_adj:+(st.cc_adj*100).toFixed(1),
+    zr:+st.zr.toFixed(2),ETo:+ETo.toFixed(2),
+    TrPot:+TrPot.toFixed(2),Tr:+Tr.toFixed(2),Es:+Es.toFixed(2),ETc:+ETc.toFixed(2),
+    Rain:+Rain.toFixed(1),Irr:+irr.toFixed(1),Dr:+rzw2.Dr.toFixed(1),TAW:+rzw2.TAW.toFixed(1),SW:+swPct.toFixed(1),
+    Ks_Exp:+ksw.Exp.toFixed(3),Ks_Sto:+ksw.Sto.toFixed(3),Ks_Sen:+ksw.Sen.toFixed(3),
+    bio:+(SIM.cumBio/100).toFixed(2),hi_ref:+st.hi_ref.toFixed(4),
+    yld:+(SIM.cumBio*st.hi_ref/10000).toFixed(2),stages:Object.assign({},SIM.stages),gdd:+SIM.gddCum.toFixed(0)});
+}
+
+// ============================================================
+// DAILY MODE STEP
+// ============================================================
+function stepDay(){
+  const tn=+document.getElementById('inTn').value,tx=+document.getElementById('inTx').value;
+  const r=+document.getElementById('inR').value||0,et=+document.getElementById('inE').value;
+  if(isNaN(tn)||isNaN(tx)){alert('Enter Tmin and Tmax.');return;}
+  if(tx<=tn){alert('Tmax must exceed Tmin.');return;}
+  if(isNaN(et)||et<=0){alert('ETo is required (> 0).');return;}
+  const nextDoy=SIM.SDOY+SIM.recs.length+1;
+  processDay({doy:nextDoy,tmin:tn,tmax:tx,tmean:(tn+tx)/2,rain:r,eto:et});
+  document.getElementById('inR').value='0';
+  updateDisplay();updateCharts();
+  document.getElementById('inTn').focus();
+  const done=SIM.soydev.done||SIM.recs.length>180;
+  if(done){document.getElementById('dayInfo').textContent='Season complete';document.getElementById('dbar').style.display='none';}
+  else document.getElementById('dayInfo').textContent=SIM.recs[SIM.recs.length-1].lbl+' · DAP '+SIM.recs[SIM.recs.length-1].dap;
+}
+
+// ============================================================
+// DISPLAY UPDATE
+// ============================================================
+function updateDisplay(){
+  if(!SIM||!SIM.recs.length)return;
+  const r=SIM.recs[SIM.recs.length-1];
+  const stressed=r.Ks_Sto<0.7,warning=r.Ks_Sto<1&&r.Ks_Sto>=0.7;
+  const sb=document.getElementById('sblk');
+  sb.className='stress-block '+(stressed?'stress-bad':warning?'stress-warn':'stress-ok');
+  document.getElementById('sbTitle').textContent=stressed?`Water stress — Ks ${r.Ks_Sto.toFixed(2)}`:warning?`Mild stress — Ks ${r.Ks_Sto.toFixed(2)}`:'No water stress';
+  document.getElementById('sbKs').textContent=`Ks ${r.Ks_Sto.toFixed(2)}`;
+  document.getElementById('sbKs').style.color=stressed?'var(--danger)':warning?'var(--warn)':'var(--accent)';
+  document.getElementById('navBadge').textContent=stressed?'STRESSED':warning?'MILD STRESS':'NO STRESS';
+  document.getElementById('navBadge').className='nav-badge'+(stressed?' stressed':warning?' warning':'');
+  const pPct=SIM.pDep*100;
+  const fill=document.getElementById('swFill');fill.style.width=Math.max(2,r.SW)+'%';
+  fill.style.background=r.SW>=pPct?'var(--accent)':r.SW>=pPct*.5?'var(--warn)':'var(--danger)';
+  document.getElementById('rawLbl').textContent=`← p=${pPct.toFixed(0)}%`;
+  document.getElementById('sbCC').textContent=r.cc.toFixed(1)+'%';
+  document.getElementById('sbSW').textContent=r.SW.toFixed(0)+'%';
+  document.getElementById('sbETc').textContent=r.ETc.toFixed(1)+' mm';
+  document.getElementById('sbZr').textContent=r.zr.toFixed(2)+' m';
+  // Stage pills
+  const sm={Emergence:'sp_Emergence',V0:'sp_V0',R0:'sp_R0',R1:'sp_R1','R3.5':'sp_R35',R5:'sp_R5',R7:'sp_R7'};
+  Object.entries(sm).forEach(([k,id])=>{const el=document.getElementById(id);const f=k in r.stages&&r.doy>=r.stages[k];el.classList.toggle('active',f);});
+  // Chips
+  const stName=Object.entries(r.stages||{}).filter(([,d])=>r.doy>=d).pop();
+  const chips=document.getElementById('simChips');chips.innerHTML='';
+  if(stName)chips.innerHTML+=`<span class="chip chip-green">${stName[0]}</span>`;
+  chips.innerHTML+=`<span class="chip chip-dim">DAP ${r.dap}</span>`;
+  chips.innerHTML+=`<span class="chip ${r.Ks_Sto>=1?'chip-green':r.Ks_Sto>=.7?'chip-warn':'chip-danger'}">Ks ${r.Ks_Sto.toFixed(2)}</span>`;
+  chips.innerHTML+=`<span class="chip chip-blue">GDD ${r.gdd}</span>`;
+  chips.innerHTML+=`<span class="chip chip-dim">ETo ${r.ETo.toFixed(1)}mm</span>`;
+  // Results
+  if(r.stages.R7&&r.doy>=r.stages.R7){
+    document.getElementById('resBlock').style.display='block';
+    document.getElementById('rYld').textContent=r.yld.toFixed(2);
+    document.getElementById('rBio').textContent=r.bio.toFixed(2);
+    document.getElementById('rETc').textContent=SIM.recs.reduce((a,x)=>a+x.ETc,0).toFixed(0);
+    document.getElementById('rRain').textContent=SIM.recs.reduce((a,x)=>a+x.Rain,0).toFixed(0);
+    const totIrr=SIM.recs.reduce((a,x)=>a+x.Irr,0);
+    document.getElementById('irrTile').style.display=SIM.irrM>0?'block':'none';
+    document.getElementById('rIrr').textContent=totIrr.toFixed(0);
+  }
+}
+
+// ============================================================
+// CHARTS
+// ============================================================
+const gC='rgba(208,215,222,0.8)',tk={font:{size:10},color:'#636c76'};
+const SCOLS={Emergence:'#39d353',V0:'#3fb950',R0:'#d29922',R1:'#58a6ff','R3.5':'#ff7b72',R5:'#f85149',R7:'#8b949e'};
+
+function stAnnots(){
+  const a={};if(!SIM||!SIM.stages)return a;
+  Object.entries(SIM.stages).forEach(([nm,doy])=>{
+    const idx=SIM.recs.findIndex(r=>r.doy>=doy);if(idx<0)return;
+    a[nm]={type:'line',xMin:idx,xMax:idx,borderColor:SCOLS[nm]||'#888',borderWidth:1.2,borderDash:[3,3],
+      label:{display:true,content:nm,position:'start',color:SCOLS[nm]||'#888',font:{size:9,weight:'600'},backgroundColor:'transparent',yAdjust:-4}};
+  });return a;
+}
+
+function buildCharts(){
+  if(ccChart)ccChart.destroy();if(wxChart)wxChart.destroy();
+  const lbs=SIM.recs.map(r=>r.lbl);
+  ccChart=new Chart(document.getElementById('ccChart'),{type:'line',data:{labels:lbs,datasets:[
+    {data:SIM.recs.map(r=>r.cc),borderColor:'#39d353',backgroundColor:'rgba(57,211,83,0.07)',borderWidth:2,pointRadius:0,fill:true,tension:.1}
+  ]},options:{responsive:true,maintainAspectRatio:false,animation:false,plugins:{legend:{display:false},annotation:{annotations:stAnnots()}},
+    scales:{x:{ticks:{...tk,autoSkip:true,maxTicksLimit:10,maxRotation:0},grid:{color:gC}},
+      y:{min:0,max:105,ticks:{...tk,callback:v=>v+'%'},grid:{color:gC}}}}});
+  wxChart=new Chart(document.getElementById('wxChart'),{type:'bar',data:{labels:lbs,datasets:[
+    {data:SIM.recs.map(r=>r.Rain),backgroundColor:'rgba(88,166,255,.5)',borderWidth:0,stack:'in',yAxisID:'y'},
+    {data:SIM.recs.map(r=>-r.Tr),backgroundColor:'rgba(57,211,83,.55)',borderWidth:0,stack:'out',yAxisID:'y'},
+    {data:SIM.recs.map(r=>-r.Es),backgroundColor:'rgba(57,211,83,.25)',borderWidth:0,stack:'out',yAxisID:'y'},
+    {data:SIM.recs.map(r=>100-r.SW),borderColor:'var(--warn)',backgroundColor:'transparent',borderWidth:1.8,type:'line',pointRadius:0,tension:.15,yAxisID:'y2',borderDash:[5,3]},
+  ]},options:{responsive:true,maintainAspectRatio:false,animation:false,plugins:{legend:{display:false},annotation:{annotations:stAnnots()}},
+    scales:{x:{stacked:true,ticks:{...tk,autoSkip:true,maxTicksLimit:10,maxRotation:0},grid:{color:gC}},
+      y:{stacked:true,ticks:{...tk,callback:v=>Math.abs(v).toFixed(0)+'mm'},grid:{color:gC}},
+      y2:{position:'right',min:0,max:100,ticks:{...tk,callback:v=>v+'%'},grid:{display:false}}}}});
+}
+function updateCharts(){
+  if(!ccChart||!wxChart)return;
+  const lbs=SIM.recs.map(r=>r.lbl);const an=stAnnots();
+  ccChart.data.labels=lbs;ccChart.data.datasets[0].data=SIM.recs.map(r=>r.cc);ccChart.options.plugins.annotation.annotations=an;ccChart.update('none');
+  wxChart.data.labels=lbs;wxChart.data.datasets[0].data=SIM.recs.map(r=>r.Rain);wxChart.data.datasets[1].data=SIM.recs.map(r=>-r.Tr);wxChart.data.datasets[2].data=SIM.recs.map(r=>-r.Es);wxChart.data.datasets[3].data=SIM.recs.map(r=>100-r.SW);wxChart.options.plugins.annotation.annotations=an;wxChart.update('none');
+}
+
+// INIT
+setMode('daily');setProd(0);onSoilChg();applyPreset();
+</script>
+</body>
+</html>
